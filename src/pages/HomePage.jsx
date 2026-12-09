@@ -1,24 +1,41 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'react-router-dom';
-import { ArrowRight, Circle, Layers, Compass, CheckCircle2, ChevronRight } from 'lucide-react';
+import { ArrowRight, Circle, Layers, Compass, CheckCircle2, ChevronRight, MessageSquare } from 'lucide-react';
 import jacketImg from '/assets/jacket.jpg';
 import headphonesImg from '/assets/headphones.jpg';
 import cosmeticsImg from '/assets/cosmetics.jpg';
 import portraitImg from '/assets/portrait.jpg';
+import { getFormSettings, submitContactMessage } from '../services/messageService';
+
+const INITIAL_FORM_DATA = {
+  name: '',
+  email: '',
+  phone: '',
+  city: '',
+  challenge: '',
+  budget: '',
+  stage: '',
+  preferredContact: 'WhatsApp',
+  message: '',
+};
 
 export default function HomePage({ onSelectProject }) {
   const location = useLocation();
+  const [formSettings, setFormSettings] = useState(() => getFormSettings());
   const [formSubmitted, setFormSubmitted] = useState(false);
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    challenge: '',
-    revenue: '',
-    age: '',
-    spend: '',
-    ads: ''
-  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
+
+  useEffect(() => {
+    const syncSettings = () => setFormSettings(getFormSettings());
+    window.addEventListener('storage', syncSettings);
+    window.addEventListener('focus', syncSettings);
+    return () => {
+      window.removeEventListener('storage', syncSettings);
+      window.removeEventListener('focus', syncSettings);
+    };
+  }, []);
 
   useEffect(() => {
     if (location.state && location.state.targetId) {
@@ -34,12 +51,34 @@ export default function HomePage({ onSelectProject }) {
   const handleInputChange = (e) => {
     const { id, value } = e.target;
     setFormData((prev) => ({ ...prev, [id]: value }));
+    if (formError) setFormError('');
   };
 
-  const handleFormSubmit = (e) => {
+  const validateIndianPhone = (phone) => {
+    const cleaned = phone.replace(/[\s\-()]/g, '');
+    return /^(\+91|91|0)?[6-9]\d{9}$/.test(cleaned);
+  };
+
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
-    setFormSubmitted(true);
-    setTimeout(() => setFormSubmitted(false), 5000);
+    setFormError('');
+
+    if (!validateIndianPhone(formData.phone)) {
+      setFormError('Please enter a valid 10-digit Indian mobile / WhatsApp number (e.g. +91 98765 43210).');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await submitContactMessage(formData);
+      setFormSubmitted(true);
+      setFormData(INITIAL_FORM_DATA);
+      setTimeout(() => setFormSubmitted(false), 7000);
+    } catch {
+      setFormError('Something went wrong while sending your message. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -398,110 +437,177 @@ export default function HomePage({ onSelectProject }) {
         </div>
       </section>
 
-      {/* Contact / Growth Section */}
+      {/* Contact / Growth Section (India-Focused & Customizable) */}
       <section id="contact" className="growth-section">
         <div className="growth-container">
           <div className="growth-header">
             <div className="growth-title-wrapper">
               <h2 className="growth-title">
-                <span className="title-top">READY TO</span>
+                <span className="title-top">{formSettings.titleTop}</span>
                 <span className="title-bottom">
-                  <span className="title-highlight">GROW</span>
-                  <span className="title-sub">& SCALE YOUR COMPANY?</span>
+                  <span className="title-highlight">{formSettings.titleHighlight}</span>
+                  <span className="title-sub">{formSettings.titleSub}</span>
                 </span>
               </h2>
             </div>
             <div className="lets-talk-badge">
-              <span className="badge-title">LET'S TALK</span>
-              <p className="badge-desc">Discover how we help brands scale & convert.</p>
+              <span className="badge-title">{formSettings.badgeTitle}</span>
+              <p className="badge-desc">{formSettings.badgeDesc}</p>
             </div>
           </div>
 
           {formSubmitted ? (
-            <div style={{ background: 'rgba(34, 197, 94, 0.15)', border: '1px solid #22c55e', padding: '30px', borderRadius: '20px', textAlign: 'center' }}>
+            <div className="form-success-card">
               <CheckCircle2 size={48} color="#22c55e" style={{ margin: '0 auto 12px' }} />
-              <h3 style={{ fontSize: '1.5rem', color: '#fff' }}>Application Submitted!</h3>
-              <p style={{ color: 'var(--text-muted)', marginTop: '8px' }}>Thank you for reaching out. We will review your business scaling form and reply within 24 hours.</p>
+              <h3 style={{ fontSize: '1.5rem', color: '#fff' }}>{formSettings.successTitle}</h3>
+              <p style={{ color: 'var(--text-muted)', marginTop: '8px', maxWidth: '560px', marginInline: 'auto' }}>
+                {formSettings.successMessage}
+              </p>
+              {formSettings.whatsappNumber && (
+                <a
+                  href={`https://wa.me/${formSettings.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent('Hi Rishi, I just submitted an inquiry on your portfolio.')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-pill btn-pill-orange"
+                  style={{ marginTop: '20px', display: 'inline-flex' }}
+                >
+                  <MessageSquare size={16} />
+                  <span>Ping on WhatsApp</span>
+                </a>
+              )}
             </div>
           ) : (
             <form className="growth-form" onSubmit={handleFormSubmit}>
+              {formError && (
+                <div className="form-error-banner" role="alert">
+                  {formError}
+                </div>
+              )}
+
               <div className="form-grid">
                 <div className="form-column">
                   <div className="form-group">
-                    <label htmlFor="name">YOUR NAME*</label>
-                    <input type="text" id="name" placeholder="John Maddison" required value={formData.name} onChange={handleInputChange} />
+                    <label htmlFor="name">YOUR FULL NAME*</label>
+                    <input
+                      type="text"
+                      id="name"
+                      placeholder="Aarav Sharma"
+                      required
+                      value={formData.name}
+                      onChange={handleInputChange}
+                    />
                   </div>
 
                   <div className="form-group">
                     <label htmlFor="email">YOUR EMAIL*</label>
-                    <input type="email" id="email" placeholder="johnmaddison@gmail.com" required value={formData.email} onChange={handleInputChange} />
+                    <input
+                      type="email"
+                      id="email"
+                      placeholder="aarav.sharma@company.in"
+                      required
+                      value={formData.email}
+                      onChange={handleInputChange}
+                    />
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="challenge">WHAT'S YOUR BIGGEST CHALLENGE IN SCALING RIGHT NOW?</label>
+                    <label htmlFor="challenge">WHAT DO YOU NEED HELP WITH?</label>
                     <select id="challenge" value={formData.challenge} onChange={handleInputChange}>
-                      <option value="" disabled>What to scale on</option>
-                      <option value="brand-identity">Brand Identity & Positioning</option>
-                      <option value="conversion">Conversion Rate Optimization</option>
-                      <option value="design-system">Design System & UI/UX</option>
-                      <option value="scaling">Scaling Paid Channels</option>
+                      <option value="" disabled>Select service / challenge</option>
+                      {(formSettings.challengeOptions || []).map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
                     </select>
                   </div>
 
-                  <div className="form-group">
-                    <label htmlFor="revenue">WHAT'S YOUR ESTIMATED ANNUAL REVENUE?</label>
-                    <select id="revenue" value={formData.revenue} onChange={handleInputChange}>
-                      <option value="" disabled>0-100k</option>
-                      <option value="100k-500k">$100k - $500k</option>
-                      <option value="500k-1m">$500k - $1M</option>
-                      <option value="1m-5m">$1M - $5M</option>
-                      <option value="5m+">$5M+</option>
-                    </select>
-                  </div>
+                  {formSettings.showBudgetField && (
+                    <div className="form-group">
+                      <label htmlFor="budget">ESTIMATED PROJECT BUDGET (₹ INR)</label>
+                      <select id="budget" value={formData.budget} onChange={handleInputChange}>
+                        <option value="" disabled>Select budget in INR</option>
+                        {(formSettings.budgetOptions || []).map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
 
                 <div className="form-column">
                   <div className="form-group">
-                    <label htmlFor="phone">YOUR NUMBER*</label>
-                    <input type="tel" id="phone" placeholder="+1 048 123 4567" required value={formData.phone} onChange={handleInputChange} />
+                    <label htmlFor="phone">WHATSAPP / MOBILE NUMBER (+91)*</label>
+                    <input
+                      type="tel"
+                      id="phone"
+                      placeholder="+91 98765 43210"
+                      required
+                      value={formData.phone}
+                      onChange={handleInputChange}
+                    />
                   </div>
 
-                  <div className="form-group">
-                    <label htmlFor="age">HOW LONG HAVE YOU BEEN IN BUSINESS?</label>
-                    <select id="age" value={formData.age} onChange={handleInputChange}>
-                      <option value="" disabled>0-1 year</option>
-                      <option value="1-3">1 - 3 years</option>
-                      <option value="3-5">3 - 5 years</option>
-                      <option value="5+">5+ years</option>
-                    </select>
-                  </div>
+                  {formSettings.showCityField && (
+                    <div className="form-group">
+                      <label htmlFor="city">CITY & STATE (INDIA)</label>
+                      <select id="city" value={formData.city} onChange={handleInputChange}>
+                        <option value="" disabled>Select your city / hub</option>
+                        <option value="Mumbai, Maharashtra">Mumbai, Maharashtra</option>
+                        <option value="Delhi NCR (Delhi / Gurugram / Noida)">Delhi NCR (Delhi / Gurugram / Noida)</option>
+                        <option value="Bengaluru, Karnataka">Bengaluru, Karnataka</option>
+                        <option value="Hyderabad, Telangana">Hyderabad, Telangana</option>
+                        <option value="Pune, Maharashtra">Pune, Maharashtra</option>
+                        <option value="Chennai, Tamil Nadu">Chennai, Tamil Nadu</option>
+                        <option value="Ahmedabad / Surat, Gujarat">Ahmedabad / Surat, Gujarat</option>
+                        <option value="Kolkata, West Bengal">Kolkata, West Bengal</option>
+                        <option value="Jaipur, Rajasthan">Jaipur, Rajasthan</option>
+                        <option value="Other Indian City">Other Indian City</option>
+                      </select>
+                    </div>
+                  )}
 
-                  <div className="form-group">
-                    <label htmlFor="spend">HOW MUCH DO YOU SPEND ON MARKETING EACH MONTH?</label>
-                    <select id="spend" value={formData.spend} onChange={handleInputChange}>
-                      <option value="" disabled>Who to scale on</option>
-                      <option value="under-5k">Under $5,000</option>
-                      <option value="5k-20k">$5,000 - $20,000</option>
-                      <option value="20k-50k">$20,000 - $50,000</option>
-                      <option value="50k+">$50,000+</option>
-                    </select>
-                  </div>
+                  {formSettings.showStageField && (
+                    <div className="form-group">
+                      <label htmlFor="stage">MONTHLY REVENUE / BUSINESS STAGE</label>
+                      <select id="stage" value={formData.stage} onChange={handleInputChange}>
+                        <option value="" disabled>Select current stage</option>
+                        <option value="Just Starting / Idea Stage">Just Starting / Idea Stage</option>
+                        <option value="Under ₹5 Lakhs / month">Under ₹5 Lakhs / month</option>
+                        <option value="₹5 Lakhs – ₹25 Lakhs / month">₹5 Lakhs – ₹25 Lakhs / month</option>
+                        <option value="₹25 Lakhs – ₹1 Crore / month">₹25 Lakhs – ₹1 Crore / month</option>
+                        <option value="₹1 Crore+ / month">₹1 Crore+ / month</option>
+                      </select>
+                    </div>
+                  )}
 
-                  <div className="form-group">
-                    <label htmlFor="ads">ARE YOU RUNNING PAID ADS RIGHT NOW?</label>
-                    <select id="ads" value={formData.ads} onChange={handleInputChange}>
-                      <option value="" disabled>No</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                      <option value="planning">Planning to start</option>
-                    </select>
-                  </div>
+                  {formSettings.showPreferredContact && (
+                    <div className="form-group">
+                      <label htmlFor="preferredContact">PREFERRED WAY TO CONNECT</label>
+                      <select id="preferredContact" value={formData.preferredContact} onChange={handleInputChange}>
+                        <option value="WhatsApp">WhatsApp</option>
+                        <option value="Phone Call">Phone Call (+91)</option>
+                        <option value="Email">Email</option>
+                        <option value="Google Meet / Zoom">Google Meet / Zoom</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
 
+              <div className="form-group">
+                <label htmlFor="message">TELL US ABOUT YOUR PROJECT / MESSAGE*</label>
+                <textarea
+                  id="message"
+                  rows={4}
+                  placeholder="Share your website/brand goals, timeline, or any specific requirements..."
+                  required
+                  value={formData.message}
+                  onChange={handleInputChange}
+                />
+              </div>
+
               <div className="form-actions">
-                <button type="submit" className="btn-pill btn-pill-orange btn-submit">
-                  <span>Submit Application</span>
+                <button type="submit" className="btn-pill btn-pill-orange btn-submit" disabled={isSubmitting}>
+                  <span>{isSubmitting ? 'Sending...' : formSettings.submitButtonText}</span>
                   <div className="btn-icon btn-icon-white">
                     <ArrowRight size={14} strokeWidth={2.5} />
                   </div>

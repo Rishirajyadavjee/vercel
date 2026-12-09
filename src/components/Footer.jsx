@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUp, Heart } from 'lucide-react';
+import { ArrowUp, Heart, Download, Shield } from 'lucide-react';
 
 export default function Footer() {
   const scrollToTop = () => {
@@ -84,6 +84,15 @@ export default function Footer() {
               <span className="status-dot-green"></span>
               <span>Available for Q4/Q1 Projects</span>
             </div>
+            <a
+              href="/Yadav_Rishi_Raj_Resume.pdf"
+              download="Yadav_Rishi_Raj_Resume.pdf"
+              className="footer-resume-btn"
+              aria-label="Download Rishi Raj Yadav Resume"
+            >
+              <Download size={16} />
+              <span>Download Resume</span>
+            </a>
           </div>
 
           {/* Column 2: Navigation Links */}
@@ -95,6 +104,12 @@ export default function Footer() {
               <li className="footer-link-item"><Link to="/projects">Projects Showcase</Link></li>
               <li className="footer-link-item"><a href="/#palette">Design System</a></li>
               <li className="footer-link-item"><a href="/#contact">Get in Touch</a></li>
+              <li className="footer-link-item">
+                <Link to="/admin" className="footer-admin-link">
+                  <Shield size={14} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />
+                  Admin Dashboard
+                </Link>
+              </li>
             </ul>
           </div>
 

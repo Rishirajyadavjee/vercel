@@ -5,6 +5,7 @@ import Footer from './components/Footer';
 import CanvasScrollBg from './components/CanvasScrollBg';
 import HomePage from './pages/HomePage';
 import ProjectsPage from './pages/ProjectsPage';
+import AdminPage from './pages/AdminPage';
 import ProjectModal from './components/ProjectModal';
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
               path="/projects"
               element={<ProjectsPage onSelectProject={(p) => setSelectedProject(p)} />}
             />
+            <Route path="/admin" element={<AdminPage />} />
           </Routes>
         </main>
 
