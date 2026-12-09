@@ -1673,6 +1673,42 @@ body {
   line-height: 1.5;
 }
 
+.admin-lockout-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  color: #fecaca;
+  padding: 14px 16px;
+  border-radius: 14px;
+  margin-bottom: 18px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.admin-lockout-banner strong {
+  display: block;
+  color: #f87171;
+  margin-bottom: 2px;
+}
+
+.admin-lockout-timer {
+  font-family: monospace;
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: #ffffff;
+  background: rgba(239, 68, 68, 0.28);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.admin-login-form input:disabled,
+.admin-login-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .admin-toast {
   position: fixed;
   bottom: 28px;

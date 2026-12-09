@@ -4,6 +4,10 @@ const MESSAGES_KEY = 'portfolio_messages_v1';
 const SETTINGS_KEY = 'portfolio_form_settings_v1';
 const CREDS_KEY = 'portfolio_admin_creds_v1';
 const SESSION_KEY = 'portfolio_admin_session_v1';
+const LOCKOUT_KEY = 'portfolio_admin_lockout_v1';
+
+export const MAX_LOGIN_ATTEMPTS = 5;
+export const LOCKOUT_DURATION_MS = 20 * 60 * 1000; // 20 minutes
 
 export const DEFAULT_FORM_SETTINGS = {
   titleTop: 'READY TO',
@@ -88,7 +92,54 @@ export function saveAdminCredentials({ username, password }) {
   );
 }
 
+export function getLoginLockoutState() {
+  try {
+    const raw = localStorage.getItem(LOCKOUT_KEY);
+    if (!raw) return { attempts: 0, lockedUntil: 0 };
+    const parsed = JSON.parse(raw);
+    const now = Date.now();
+    if (parsed.lockedUntil && parsed.lockedUntil <= now) {
+      localStorage.removeItem(LOCKOUT_KEY);
+      return { attempts: 0, lockedUntil: 0 };
+    }
+    return {
+      attempts: Number(parsed.attempts) || 0,
+      lockedUntil: Number(parsed.lockedUntil) || 0,
+    };
+  } catch {
+    return { attempts: 0, lockedUntil: 0 };
+  }
+}
+
+function recordFailedAttempt(serverLockedUntil = 0) {
+  const current = getLoginLockoutState();
+  const nextAttempts = current.attempts + 1;
+  const lockedUntil =
+    serverLockedUntil > Date.now()
+      ? serverLockedUntil
+      : nextAttempts >= MAX_LOGIN_ATTEMPTS
+        ? Date.now() + LOCKOUT_DURATION_MS
+        : 0;
+  const state = { attempts: nextAttempts, lockedUntil };
+  localStorage.setItem(LOCKOUT_KEY, JSON.stringify(state));
+  return state;
+}
+
+export function clearLoginLockout() {
+  localStorage.removeItem(LOCKOUT_KEY);
+}
+
 export async function loginAdmin(username, password) {
+  const lockState = getLoginLockoutState();
+  if (lockState.lockedUntil && lockState.lockedUntil > Date.now()) {
+    return {
+      ok: false,
+      locked: true,
+      lockedUntil: lockState.lockedUntil,
+      error: 'Too many invalid attempts. Please wait until the 20-minute timer expires.',
+    };
+  }
+
   // First try server verification (if deployed on Vercel with /api/messages)
   try {
     const res = await fetch('/api/messages', {
@@ -99,14 +150,26 @@ export async function loginAdmin(username, password) {
     if (res.ok) {
       const data = await res.json();
       if (data.ok && data.token) {
+        clearLoginLockout();
         sessionStorage.setItem(
           SESSION_KEY,
           JSON.stringify({ username, token: data.token, mode: 'server' })
         );
         return { ok: true, mode: 'server' };
       }
-    } else if (res.status === 401) {
-      return { ok: false, error: 'Invalid username or password.' };
+    } else if (res.status === 401 || res.status === 429) {
+      const data = await res.json().catch(() => ({}));
+      const nextState = recordFailedAttempt(data.lockedUntil || 0);
+      const remaining = Math.max(0, MAX_LOGIN_ATTEMPTS - nextState.attempts);
+      return {
+        ok: false,
+        locked: Boolean(nextState.lockedUntil),
+        lockedUntil: nextState.lockedUntil,
+        remainingAttempts: remaining,
+        error: nextState.lockedUntil
+          ? '5 invalid attempts reached. Login locked for 20 minutes.'
+          : `Invalid username or password. ${remaining} attempt(s) remaining.`,
+      };
     }
   } catch {
     // /api/messages not reachable (local Vite dev without Vercel CLI) -> fallback to local credentials
@@ -114,6 +177,7 @@ export async function loginAdmin(username, password) {
 
   const creds = getDefaultCredentials();
   if (username.trim() === creds.username && password === creds.password) {
+    clearLoginLockout();
     const token = btoa(`${username.trim()}:${password}`);
     sessionStorage.setItem(
       SESSION_KEY,
@@ -122,7 +186,17 @@ export async function loginAdmin(username, password) {
     return { ok: true, mode: 'local' };
   }
 
-  return { ok: false, error: 'Invalid username or password.' };
+  const nextState = recordFailedAttempt();
+  const remaining = Math.max(0, MAX_LOGIN_ATTEMPTS - nextState.attempts);
+  return {
+    ok: false,
+    locked: Boolean(nextState.lockedUntil),
+    lockedUntil: nextState.lockedUntil,
+    remainingAttempts: remaining,
+    error: nextState.lockedUntil
+      ? '5 invalid attempts reached. Login locked for 20 minutes.'
+      : `Invalid username or password. ${remaining} attempt(s) remaining.`,
+  };
 }
 
 export function getAdminSession() {

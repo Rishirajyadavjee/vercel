@@ -15,11 +15,14 @@ import {
   CheckCircle2,
   RotateCcw,
   KeyRound,
+  Clock,
 } from 'lucide-react';
 import {
   loginAdmin,
   logoutAdmin,
   getAdminSession,
+  getLoginLockoutState,
+  MAX_LOGIN_ATTEMPTS,
   fetchAllMessages,
   updateMessageStatus,
   deleteMessageById,
@@ -37,6 +40,11 @@ export default function AdminPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [lockState, setLockState] = useState(() => getLoginLockoutState());
+  const [remainingMs, setRemainingMs] = useState(() => {
+    const s = getLoginLockoutState();
+    return s.lockedUntil > Date.now() ? s.lockedUntil - Date.now() : 0;
+  });
 
   const [activeTab, setActiveTab] = useState('inbox');
   const [messages, setMessages] = useState([]);
@@ -68,6 +76,37 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
+    if (!lockState.lockedUntil) {
+      setRemainingMs(0);
+      return;
+    }
+
+    const tick = () => {
+      const diff = lockState.lockedUntil - Date.now();
+      if (diff <= 0) {
+        setRemainingMs(0);
+        setLockState({ attempts: 0, lockedUntil: 0 });
+        setAuthError('');
+      } else {
+        setRemainingMs(diff);
+      }
+    };
+
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [lockState.lockedUntil]);
+
+  const formatCountdown = (ms) => {
+    const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const isLocked = remainingMs > 0;
+
+  useEffect(() => {
     if (session) {
       loadMessages();
     }
@@ -75,14 +114,17 @@ export default function AdminPage() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (isLocked) return;
     setAuthError('');
     setAuthLoading(true);
     try {
       const res = await loginAdmin(username, password);
       if (res.ok) {
         setSession(getAdminSession());
+        setLockState({ attempts: 0, lockedUntil: 0 });
         setPassword('');
       } else {
+        setLockState(getLoginLockoutState());
         setAuthError(res.error || 'Invalid credentials');
       }
     } finally {
@@ -210,7 +252,20 @@ export default function AdminPage() {
             Sign in with your admin credentials to view client inquiries, customize the India contact form, and manage delivery keys.
           </p>
 
-          {authError && <div className="form-error-banner">{authError}</div>}
+          {isLocked ? (
+            <div className="admin-lockout-banner" role="alert">
+              <Clock size={20} color="#f87171" />
+              <div>
+                <strong>Login Temporarily Locked</strong>
+                <p>
+                  {MAX_LOGIN_ATTEMPTS} invalid login attempts detected. Try again in{' '}
+                  <span className="admin-lockout-timer">{formatCountdown(remainingMs)}</span>.
+                </p>
+              </div>
+            </div>
+          ) : (
+            authError && <div className="form-error-banner">{authError}</div>
+          )}
 
           <form className="admin-login-form" onSubmit={handleLogin}>
             <div className="form-group">
@@ -220,6 +275,7 @@ export default function AdminPage() {
                 type="text"
                 placeholder="admin"
                 required
+                disabled={isLocked}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
@@ -233,6 +289,7 @@ export default function AdminPage() {
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter password"
                   required
+                  disabled={isLocked}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -240,6 +297,7 @@ export default function AdminPage() {
                   type="button"
                   className="password-toggle-btn"
                   onClick={() => setShowPassword((v) => !v)}
+                  disabled={isLocked}
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -247,9 +305,19 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <button type="submit" className="btn-pill btn-pill-orange admin-login-submit" disabled={authLoading}>
+            <button
+              type="submit"
+              className="btn-pill btn-pill-orange admin-login-submit"
+              disabled={authLoading || isLocked}
+            >
               <KeyRound size={16} />
-              <span>{authLoading ? 'Verifying...' : 'Sign In to Dashboard'}</span>
+              <span>
+                {isLocked
+                  ? `Locked (${formatCountdown(remainingMs)})`
+                  : authLoading
+                    ? 'Verifying...'
+                    : 'Sign In to Dashboard'}
+              </span>
             </button>
           </form>
 

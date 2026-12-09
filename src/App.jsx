@@ -31,6 +31,7 @@ export default function App() {
               element={<ProjectsPage onSelectProject={(p) => setSelectedProject(p)} />}
             />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/login" element={<AdminPage />} />
           </Routes>
         </main>
 

@@ -6,9 +6,19 @@
 //   DELETE /api/messages -> Admin: delete message by id
 
 const memoryStore = globalThis.__portfolioMessages || (globalThis.__portfolioMessages = []);
+const loginAttemptsStore = globalThis.__portfolioLoginAttempts || (globalThis.__portfolioLoginAttempts = new Map());
+
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 20 * 60 * 1000; // 20 minutes
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'rishi@2026';
+
+function getClientKey(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
+}
 
 function getExpectedToken() {
   return Buffer.from(`${ADMIN_USERNAME}:${ADMIN_PASSWORD}`).toString('base64');
@@ -132,13 +142,48 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
 
-      // Login verification endpoint via POST action=login
+      // Login verification endpoint via POST action=login with 5-attempt / 20-min lockout
       if (body.action === 'login') {
+        const clientKey = getClientKey(req);
+        const now = Date.now();
+        const entry = loginAttemptsStore.get(clientKey) || { attempts: 0, lockedUntil: 0 };
+
+        if (entry.lockedUntil && entry.lockedUntil > now) {
+          return res.status(429).json({
+            ok: false,
+            locked: true,
+            lockedUntil: entry.lockedUntil,
+            error: 'Too many invalid login attempts. Please wait 20 minutes before trying again.',
+          });
+        }
+
+        if (entry.lockedUntil && entry.lockedUntil <= now) {
+          entry.attempts = 0;
+          entry.lockedUntil = 0;
+        }
+
         const { username, password } = body;
         if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+          loginAttemptsStore.delete(clientKey);
           return res.status(200).json({ ok: true, token: getExpectedToken() });
         }
-        return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+
+        entry.attempts += 1;
+        if (entry.attempts >= MAX_LOGIN_ATTEMPTS) {
+          entry.lockedUntil = now + LOCKOUT_DURATION_MS;
+        }
+        loginAttemptsStore.set(clientKey, entry);
+
+        return res.status(entry.lockedUntil ? 429 : 401).json({
+          ok: false,
+          locked: Boolean(entry.lockedUntil),
+          lockedUntil: entry.lockedUntil || 0,
+          attempts: entry.attempts,
+          remainingAttempts: Math.max(0, MAX_LOGIN_ATTEMPTS - entry.attempts),
+          error: entry.lockedUntil
+            ? 'Too many invalid login attempts. Locked for 20 minutes.'
+            : 'Invalid username or password.',
+        });
       }
 
       if (!body.name || !body.email || !body.phone || !body.message) {
