@@ -9,6 +9,7 @@
   --text-dim: rgba(255, 255, 255, 0.45);
   --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-heading: 'Syne', 'Plus Jakarta Sans', sans-serif;
+  --font-hero: 'Space Grotesk', 'Outfit', 'Plus Jakarta Sans', sans-serif;
   
   /* Social Media Brand Colors */
   --instagram-color: #e1306c;
@@ -76,11 +77,19 @@ body {
   width: 100%;
   z-index: 100;
   padding: 24px 0;
-  background: #0b0c10;
+  background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid transparent;
   transition: all 0.3s ease;
+}
+
+.navbar.scrolled {
+  padding: 16px 0;
+  background: rgba(11, 12, 16, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 
@@ -230,22 +239,30 @@ body {
   margin-bottom: 80px;
 }
 
+.hero-left {
+  max-width: 480px;
+  text-align: left;
+}
+
 .hero-subtitle {
-  font-size: 1.15rem;
+  font-family: var(--font-hero);
+  font-size: 1.05rem;
   font-weight: 600;
   color: var(--accent-peach);
-  margin-bottom: 12px;
-  letter-spacing: -0.01em;
+  margin-bottom: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .hero-title {
-  font-family: var(--font-heading);
-  font-size: clamp(3.2rem, 7vw, 6.2rem);
-  font-weight: 800;
+  font-family: var(--font-hero);
+  font-size: clamp(2.35rem, 4.6vw, 4.5rem);
+  font-weight: 700;
   line-height: 1.02;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   color: var(--text-white);
-  text-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 10px 36px rgba(0, 0, 0, 0.65);
+  margin: 0;
 }
 
 .hero-right {
@@ -1544,10 +1561,13 @@ body {
     padding: 0 20px;
   }
   .navbar-collapse {
-    padding-top: 18px;
-    padding-bottom: 10px;
+    padding: 18px 16px 14px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     margin-top: 14px;
+    background: rgba(11, 12, 16, 0.85);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-radius: 16px;
   }
   .nav-links {
     flex-direction: column;
@@ -1597,7 +1617,8 @@ body {
 @media (max-width: 480px) {
   .admin-stats-grid { grid-template-columns: 1fr; }
   .admin-login-card { padding: 28px 20px; }
-  .hero-title { font-size: clamp(2.1rem, 9vw, 3rem); }
+  .hero-left { max-width: 260px; }
+  .hero-title { font-size: clamp(2rem, 8.5vw, 2.75rem); }
   .about-title, .workflow-title, .growth-title { font-size: clamp(1.9rem, 8vw, 2.6rem); }
 }
 
