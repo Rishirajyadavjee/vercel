@@ -104,12 +104,12 @@ export default function Footer() {
               <li className="footer-link-item"><Link to="/projects">Projects Showcase</Link></li>
               <li className="footer-link-item"><a href="/#palette">Design System</a></li>
               <li className="footer-link-item"><a href="/#contact">Get in Touch</a></li>
-              <li className="footer-link-item">
+              {/* <li className="footer-link-item">
                 <Link to="/admin" className="footer-admin-link">
                   <Shield size={14} style={{ display: 'inline', marginRight: '6px', verticalAlign: '-2px' }} />
                   Admin Dashboard
                 </Link>
-              </li>
+              </li> */}
             </ul>
           </div>
 
